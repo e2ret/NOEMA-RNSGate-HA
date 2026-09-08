@@ -4,7 +4,7 @@
  */
 
 const NRG_SERVICES = [
-  { key: "rnsd",              label: "rnsd" },
+  { key: "dashboard",         label: "Dashboard" },
   { key: "noema_lxmf_bridge", label: "LXMF Bridge" },
   { key: "i2pd",              label: "i2pd" },
   { key: "nomadnet",          label: "Nomadnet" },
@@ -31,8 +31,8 @@ const NRG_DEFAULT = {
   show_footer: true,
   show_addresses: false,
   metrics: ["cpu_usage","ram_usage","disk_usage","cpu_temperature"],
-  services: ["rnsd","noema_lxmf_bridge","i2pd","nomadnet","rbrowser"],
-  buttons: ["rnsd","noema_lxmf_bridge","i2pd","nomadnet","rbrowser"],
+  services: ["dashboard","noema_lxmf_bridge","i2pd","nomadnet","rbrowser"],
+  buttons: ["dashboard","noema_lxmf_bridge","i2pd","nomadnet","rbrowser"],
 };
 
 class NoemaRnsgateCard extends HTMLElement {
@@ -399,7 +399,7 @@ class NoemaRnsgateCardEditor extends HTMLElement {
 <div class="nrg-ed">
   <div class="nrg-ed-sec">General</div>
   <label>Title<input type="text" data-key="title" value="${cfg.title||""}"></label>
-  <label style="display:block;margin-top:8px">Entity prefix<input type="text" data-key="prefix" value="${cfg.prefix||""}"></label>
+  <label style="display:block;margin-top:8px">Entity prefix<input type="text" data-key="prefix" value="${cfg.prefix||""}"><small style="color:var(--secondary-text-color);font-size:.75em">Find in HA Developer Tools → States. Example: sensor.<b>noema_rnsgate_orange_noema</b>_cpu_usage → prefix is <b>noema_rnsgate_orange_noema</b></small></label>
 
   <div class="nrg-ed-sec">Blocks</div>
   ${tog("show_header","Header (title + badges)")}
