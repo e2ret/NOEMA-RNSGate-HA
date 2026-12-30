@@ -1,29 +1,19 @@
 """Config flow for NOEMA RNSGate integration."""
 from __future__ import annotations
 
-import aiohttp
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, DEFAULT_PORT
+from . import CannotConnect, InvalidAuth, async_probe_and_login
+from .const import DEFAULT_PORT, DOMAIN
 
 DATA_SCHEMA = vol.Schema({
     vol.Required("host"): str,
     vol.Optional("port", default=DEFAULT_PORT): int,
+    vol.Optional("pin", default=""): str,
     vol.Optional("name", default="NOEMA RNSGate"): str,
 })
-
-
-async def validate_connection(hass: HomeAssistant, host: str, port: int) -> dict:
-    """Validate connection to NOEMA RNSGate."""
-    url = f"http://{host}:{port}/api/system"
-    async with aiohttp.ClientSession() as session:
-        async with session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as resp:
-            if resp.status != 200:
-                raise Exception("Cannot connect")
-            return await resp.json()
 
 
 class NOEMAConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -37,16 +27,18 @@ class NOEMAConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             try:
-                info = await validate_connection(
-                    self.hass,
+                await async_probe_and_login(
                     user_input["host"],
                     user_input.get("port", DEFAULT_PORT),
+                    user_input.get("pin", ""),
                 )
                 return self.async_create_entry(
                     title=user_input.get("name", "NOEMA RNSGate"),
                     data=user_input,
                 )
-            except aiohttp.ClientError:
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except CannotConnect:
                 errors["base"] = "cannot_connect"
             except Exception:
                 errors["base"] = "cannot_connect"

@@ -1,6 +1,6 @@
 # NOEMA RNSGate — Home Assistant Integration
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration) [![Version](https://img.shields.io/badge/version-1.1.0-teal)](https://github.com/e2ret/NOEMA-RNSGate-HA) [![HA](https://img.shields.io/badge/HA-2024.1+-blue)](https://www.home-assistant.io)
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration) [![Version](https://img.shields.io/badge/version-1.2.1-teal)](https://github.com/e2ret/NOEMA-RNSGate-HA) [![HA](https://img.shields.io/badge/HA-2024.1+-blue)](https://www.home-assistant.io)
 
 Home Assistant integration and configurable Lovelace card for **NOEMA RNSGate** — a Reticulum mesh gateway combining LoRa radio, LXMF messaging, MQTT bridge, I2P and Nomadnet.
 
@@ -72,11 +72,14 @@ Add resource: **Settings → Dashboards → Resources → Add**
 
 **Settings → Integrations → Add → NOEMA RNSGate**
 
-| Field | Description                | Default       |
-| ----- | -------------------------- | ------------- |
-| Host  | IP address of your gateway | —             |
-| Port  | Dashboard port             | 8081          |
-| Name  | Device name in HA          | NOEMA RNSGate |
+| Field | Description                                  | Default       |
+| ----- | -------------------------------------------- | ------------- |
+| Host  | IP address of your gateway                   | —             |
+| Port  | Dashboard port                               | 8081          |
+| PIN   | 6–8 digit Web UI PIN (required for v1.2.8+)  | *(empty)*     |
+| Name  | Device name in HA                            | NOEMA RNSGate |
+
+> **v1.2.1:** Automatically detects **HTTPS** (self-signed TLS) with HTTP fallback for Lite/older gateways, and authenticates via `POST /api/auth/login` using your Web UI PIN.
 
 ---
 

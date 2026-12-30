@@ -3,16 +3,18 @@
     "step": {
       "user": {
         "title": "NOEMA RNSGate",
-        "description": "Connect to your NOEMA RNSGate Lite gateway",
+        "description": "Connect to your NOEMA RNSGate gateway (supports HTTPS + PIN on v1.2.8+ and HTTP on Lite)",
         "data": {
           "host": "IP Address",
           "port": "Port",
+          "pin": "PIN (6-8 digits, required for v1.2.8+)",
           "name": "Device name"
         }
       }
     },
     "error": {
-      "cannot_connect": "Cannot connect to NOEMA RNSGate. Check IP address and port."
+      "cannot_connect": "Cannot connect to NOEMA RNSGate. Check IP address and port.",
+      "invalid_auth": "Invalid or missing PIN (check your 6-8 digit Web UI PIN)."
     },
     "abort": {
       "already_configured": "Device already configured"
