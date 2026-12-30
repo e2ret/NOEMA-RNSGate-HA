@@ -6,6 +6,7 @@ SCAN_INTERVAL = 30  # seconds
 DEFAULT_PORT = 8081
 
 SERVICES_LIST = [
+    "dashboard",
     "rnsd",
     "noema_lxmf_bridge",
     "i2pd",

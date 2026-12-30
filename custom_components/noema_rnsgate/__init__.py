@@ -194,6 +194,8 @@ class NOEMADataUpdateCoordinator(DataUpdateCoordinator):
                         ("addresses", "/api/addresses"),
                         ("i2p", "/api/i2p/status"),
                         ("nomadnet", "/api/nomadnet/status"),
+                        ("rnode_rf", "/api/rnode/rf_stats"),
+                        ("nodes_debug", "/api/nodes/debug"),
                     )
                     for key, path in endpoints:
                         res = await self._fetch_json(session, path)

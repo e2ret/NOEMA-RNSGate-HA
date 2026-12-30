@@ -68,6 +68,18 @@ async def async_setup_entry(
         NOEMASensor(coordinator, entry, "disk_used_gb", "Disk Used", "MB", "mdi:harddisk",
                     None, SensorStateClass.MEASUREMENT,
                     lambda d: d.get("system", {}).get("disk_used")),
+        NOEMASensor(coordinator, entry, "rnode_interface", "RNode Interface", None, "mdi:radio-tower",
+                    None, None,
+                    lambda d: (d.get("rnode_rf", {}).get("interfaces") or [{}])[0].get("name")),
+        NOEMASensor(coordinator, entry, "rnode_rssi", "RNode RSSI", "dBm", "mdi:signal",
+                    SensorDeviceClass.SIGNAL_STRENGTH, SensorStateClass.MEASUREMENT,
+                    lambda d: (d.get("rnode_rf", {}).get("interfaces") or [{}])[0].get("rssi")),
+        NOEMASensor(coordinator, entry, "rnode_snr", "RNode SNR", "dB", "mdi:sine-wave",
+                    None, SensorStateClass.MEASUREMENT,
+                    lambda d: (d.get("rnode_rf", {}).get("interfaces") or [{}])[0].get("snr")),
+        NOEMASensor(coordinator, entry, "nodes_total", "RNS Nodes Total", "nodes", "mdi:lan",
+                    None, SensorStateClass.MEASUREMENT,
+                    lambda d: d.get("nodes_debug", {}).get("tracker_size")),
     ]
 
     async_add_entities(entities)

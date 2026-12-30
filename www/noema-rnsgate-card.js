@@ -1,6 +1,6 @@
 /**
- * NOEMA RNSGate Card — v2.0
- * Configurable blocks with visual editor.
+ * NOEMA RNSGate Card — v2.2 (NOEMA HUD Edition)
+ * Configurable blocks with visual editor in NOEMA dark HUD style.
  */
 
 const NRG_SERVICES = [
@@ -9,13 +9,14 @@ const NRG_SERVICES = [
   { key: "i2pd",              label: "i2pd" },
   { key: "nomadnet",          label: "Nomadnet" },
   { key: "rbrowser",          label: "rBrowser" },
+  { key: "rnsd",              label: "rnsd" },
 ];
 
 const NRG_METRICS = [
-  { key: "cpu_usage",        label: "CPU",  unit: "%",  icon: "💻" },
-  { key: "ram_usage",        label: "RAM",  unit: "%",  icon: "🧠" },
-  { key: "disk_usage",       label: "DISK", unit: "%",  icon: "💾" },
-  { key: "cpu_temperature",  label: "TEMP", unit: "°C", icon: "🌡️" },
+  { key: "cpu_usage",        label: "CPU",  unit: "%",  icon: "CPU" },
+  { key: "ram_usage",        label: "RAM",  unit: "%",  icon: "RAM" },
+  { key: "disk_usage",       label: "DISK", unit: "%",  icon: "DSK" },
+  { key: "cpu_temperature",  label: "TEMP", unit: "°C", icon: "TMP" },
 ];
 
 const NRG_DEFAULT = {
@@ -48,7 +49,6 @@ class NoemaRnsgateCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._update();
-    // Fetch history periodically
     if (!this._histTimer) {
       this._fetchHistory();
       this._histTimer = setInterval(() => this._fetchHistory(), 60000);
@@ -58,78 +58,205 @@ class NoemaRnsgateCard extends HTMLElement {
   _e(key) {
     if (!this._hass || !this._config.prefix) return null;
     const s = this._hass.states[`sensor.${this._config.prefix}_${key}`];
-    return s ? s.state : null;
+    if (!s || s.state === "unavailable" || s.state === "unknown") return null;
+    return s.state;
   }
 
   _b(key) {
     if (!this._hass || !this._config.prefix) return null;
     const s = this._hass.states[`binary_sensor.${this._config.prefix}_${key}`];
-    return s ? s.state === "on" : null;
+    if (!s || s.state === "unavailable" || s.state === "unknown") return null;
+    return s.state === "on";
   }
 
   _color(pct, warn=70, crit=90) {
-    return pct >= crit ? "#ef4444" : pct >= warn ? "#f59e0b" : "#10b981";
+    return pct >= crit ? "#ff5555" : pct >= warn ? "#ffcc44" : "#33dd88";
   }
 
   _build() {
     this.innerHTML = `
 <ha-card>
 <style>
-  :host { display: block; }
-  ha-card { padding: 16px; font-family: var(--primary-font-family, sans-serif); }
-  .nrg-title { text-align:center; font-size:1.1em; font-weight:700; color:var(--primary-color); margin-bottom:6px; }
-  .nrg-info  { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
-  .nrg-badge { background:var(--secondary-background-color); border-radius:20px; padding:3px 10px; font-size:.75em; display:flex; gap:5px; }
-  .nrg-badge b { color:var(--primary-text-color); }
-  .nrg-metrics { display:grid; gap:8px; margin-bottom:10px; }
-  .nrg-metric { background:var(--secondary-background-color); border-radius:12px; padding:10px 14px; text-align:center; }
-  .nrg-metric-val { font-size:1.4em; font-weight:700; }
-  .nrg-metric-bar { height:3px; border-radius:2px; background:var(--divider-color); margin:4px 0 2px; }
-  .nrg-metric-fill { height:100%; border-radius:2px; transition:width .4s; }
-  .nrg-metric-lbl { font-size:.7em; color:var(--secondary-text-color); }
-  .nrg-metric { position:relative; overflow:hidden; }
-  .nrg-metric svg { position:absolute; bottom:0; left:0; width:100%; height:50%; opacity:0.25; pointer-events:none; }
-  .nrg-mqtt { display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--secondary-background-color); border-radius:10px; margin-bottom:10px; font-size:.85em; }
-  .nrg-dot  { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
-  .nrg-block { background:var(--secondary-background-color); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
-  .nrg-block-title { font-size:.7em; color:var(--secondary-text-color); letter-spacing:.06em; text-transform:uppercase; margin-bottom:6px; }
-  .nrg-addr { font-family:monospace; font-size:.78em; color:var(--primary-color); word-break:break-all; margin-bottom:6px; }
-  .nrg-addr-copy { cursor:pointer; user-select:none; transition:opacity .15s; }
-  .nrg-addr-copy:hover { opacity:.7; }
-  .nrg-addr-copy:active { opacity:.4; }
-  .nrg-stats { display:flex; gap:12px; flex-wrap:wrap; font-size:.8em; color:var(--secondary-text-color); }
-  .nrg-stats b { color:var(--primary-text-color); }
-  .nrg-svcs { display:grid; gap:8px; margin-bottom:10px; }
-  .nrg-svc  { background:var(--secondary-background-color); border-radius:10px; padding:8px 12px; display:flex; align-items:center; justify-content:space-between; }
-  .nrg-svc-name { font-size:.8em; font-weight:600; }
-  .nrg-svc-pill { font-size:.7em; font-weight:700; padding:2px 9px; border-radius:20px; }
-  .nrg-svc-pill.on  { background:#10b98122; color:#10b981; }
-  .nrg-svc-pill.off { background:#ef444422; color:#ef4444; }
-  .nrg-svc-pill.na  { background:var(--divider-color); color:var(--secondary-text-color); }
-  .nrg-btns { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-  .nrg-btn  { flex:1; min-width:80px; padding:6px 4px; border:1px solid var(--divider-color); border-radius:8px; background:var(--secondary-background-color); color:var(--primary-text-color); font-size:.75em; cursor:pointer; }
-  .nrg-btn.danger { border-color:#ef4444; color:#ef4444; }
-  .nrg-footer { font-size:.72em; color:var(--secondary-text-color); text-align:center; padding-top:4px; }
-  .nrg-update { color:#f59e0b; margin-left:8px; }
+  :host {
+    display: block;
+    --nrg-bg: #070b14;
+    --nrg-card: #0d1424;
+    --nrg-card-2: #111b30;
+    --nrg-bd: rgba(56, 189, 248, 0.20);
+    --nrg-bd-hi: rgba(56, 189, 248, 0.45);
+    --nrg-cyan: #38bdf8;
+    --nrg-teal: #00d4ff;
+    --nrg-green: #33dd88;
+    --nrg-amber: #ffcc44;
+    --nrg-red: #ff5555;
+    --nrg-tx: #dbeafe;
+    --nrg-mu: #7eb3cf;
+    --nrg-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  ha-card {
+    background: radial-gradient(120% 80% at 50% 0%, rgba(56,189,248,0.08) 0%, transparent 55%),
+                linear-gradient(180deg, #090e1a 0%, var(--nrg-bg) 100%);
+    border: 1px solid var(--nrg-bd);
+    border-radius: 14px;
+    padding: 16px;
+    color: var(--nrg-tx);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(56, 189, 248, 0.12);
+    font-family: var(--primary-font-family, Inter, sans-serif);
+  }
+  .nrg-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 14px; margin-bottom: 10px;
+    background: var(--nrg-card);
+    border: 1px solid var(--nrg-bd);
+    border-radius: 10px;
+  }
+  .nrg-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .nrg-pulse {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+    background: var(--nrg-green);
+    box-shadow: 0 0 10px rgba(51, 221, 136, 0.75);
+  }
+  .nrg-pulse.off { background: var(--nrg-red); box-shadow: 0 0 10px rgba(255, 85, 85, 0.75); }
+  .nrg-title {
+    font-family: var(--nrg-mono); font-size: 13px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrg-teal);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .nrg-tag {
+    font-family: var(--nrg-mono); font-size: 10px; font-weight: 700;
+    padding: 2px 8px; border-radius: 6px; letter-spacing: 0.06em;
+    background: rgba(56, 189, 248, 0.1); border: 1px solid var(--nrg-bd);
+    color: var(--nrg-cyan); flex-shrink: 0;
+  }
+  .nrg-info {
+    display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .nrg-badge {
+    background: var(--nrg-card); border: 1px solid var(--nrg-bd);
+    border-radius: 8px; padding: 4px 10px; font-size: 11px;
+    font-family: var(--nrg-mono); display: flex; align-items: center; gap: 6px;
+  }
+  .nrg-badge span { color: var(--nrg-mu); font-size: 10px; letter-spacing: 0.06em; }
+  .nrg-badge b { color: var(--nrg-tx); font-weight: 600; }
+
+  .nrg-metrics { display: grid; gap: 8px; margin-bottom: 10px; }
+  .nrg-metric {
+    position: relative; overflow: hidden;
+    background: var(--nrg-card); border: 1px solid var(--nrg-bd);
+    border-radius: 10px; padding: 10px 10px 8px; text-align: center;
+  }
+  .nrg-metric svg {
+    position: absolute; bottom: 0; left: 0; width: 100%; height: 48%;
+    opacity: 0.28; pointer-events: none;
+  }
+  .nrg-metric-val {
+    position: relative; z-index: 1;
+    font-family: var(--nrg-mono); font-size: 18px; font-weight: 700; line-height: 1.2;
+  }
+  .nrg-metric-bar {
+    position: relative; z-index: 1; height: 3px; border-radius: 2px;
+    background: rgba(126, 179, 207, 0.16); margin: 6px 0 4px; overflow: hidden;
+  }
+  .nrg-metric-fill { height: 100%; border-radius: 2px; transition: width .4s ease; }
+  .nrg-metric-lbl {
+    position: relative; z-index: 1; font-family: var(--nrg-mono);
+    font-size: 10px; letter-spacing: 0.08em; color: var(--nrg-mu);
+  }
+
+  .nrg-mqtt {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 12px; margin-bottom: 10px;
+    background: var(--nrg-card); border: 1px solid var(--nrg-bd);
+    border-radius: 10px; font-family: var(--nrg-mono); font-size: 12px;
+  }
+  .nrg-mqtt-l { display: flex; align-items: center; gap: 8px; }
+  .nrg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  .nrg-block {
+    background: var(--nrg-card); border: 1px solid var(--nrg-bd);
+    border-radius: 10px; padding: 11px 13px; margin-bottom: 10px;
+  }
+  .nrg-block-title {
+    font-family: var(--nrg-mono); font-size: 10px; font-weight: 700;
+    color: var(--nrg-mu); letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .nrg-addr {
+    font-family: var(--nrg-mono); font-size: 11.5px; color: var(--nrg-cyan);
+    word-break: break-all; margin-bottom: 7px;
+    padding: 6px 8px; border-radius: 6px;
+    background: rgba(7, 11, 20, 0.7); border: 1px solid rgba(56, 189, 248, 0.12);
+  }
+  .nrg-addr-copy { cursor: pointer; user-select: none; transition: border-color .15s, background .15s; }
+  .nrg-addr-copy:hover { border-color: var(--nrg-bd-hi); background: rgba(56, 189, 248, 0.08); }
+  .nrg-stats {
+    display: flex; gap: 14px; flex-wrap: wrap;
+    font-family: var(--nrg-mono); font-size: 11px; color: var(--nrg-mu);
+  }
+  .nrg-stats b { color: var(--nrg-tx); font-weight: 700; }
+
+  .nrg-svcs { display: grid; gap: 8px; margin-bottom: 10px; }
+  .nrg-svc {
+    background: var(--nrg-card); border: 1px solid var(--nrg-bd);
+    border-radius: 9px; padding: 8px 11px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .nrg-svc-name { font-family: var(--nrg-mono); font-size: 11.5px; font-weight: 600; color: var(--nrg-tx); }
+  .nrg-svc-pill {
+    font-family: var(--nrg-mono); font-size: 10px; font-weight: 700;
+    padding: 2px 8px; border-radius: 6px; letter-spacing: 0.04em;
+  }
+  .nrg-svc-pill.on  { background: rgba(51, 221, 136, 0.12); color: var(--nrg-green); border: 1px solid rgba(51, 221, 136, 0.32); }
+  .nrg-svc-pill.off { background: rgba(255, 85, 85, 0.12); color: var(--nrg-red); border: 1px solid rgba(255, 85, 85, 0.32); }
+  .nrg-svc-pill.na  { background: rgba(126, 179, 207, 0.1); color: var(--nrg-mu); border: 1px solid rgba(126, 179, 207, 0.2); }
+
+  .nrg-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .nrg-btn {
+    flex: 1; min-width: 84px; padding: 7px 8px;
+    border: 1px solid var(--nrg-bd); border-radius: 8px;
+    background: var(--nrg-card); color: var(--nrg-cyan);
+    font-family: var(--nrg-mono); font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .nrg-btn:hover { border-color: var(--nrg-bd-hi); background: var(--nrg-card-2); }
+  .nrg-btn.danger {
+    border-color: rgba(255, 85, 85, 0.45); color: #ff8080;
+    background: rgba(255, 85, 85, 0.08);
+  }
+  .nrg-btn.danger:hover { background: rgba(255, 85, 85, 0.16); border-color: var(--nrg-red); }
+
+  .nrg-footer {
+    font-family: var(--nrg-mono); font-size: 10.5px; color: var(--nrg-mu);
+    text-align: center; padding-top: 2px; letter-spacing: 0.05em;
+  }
 </style>
-<div id="nrg-header" class="nrg-title"></div>
+<div id="nrg-head" class="nrg-head">
+  <div class="nrg-brand">
+    <div id="nrg-pulse" class="nrg-pulse"></div>
+    <div id="nrg-header" class="nrg-title"></div>
+  </div>
+  <span class="nrg-tag">HUD</span>
+</div>
 <div id="nrg-info" class="nrg-info"></div>
 <div id="nrg-metrics" class="nrg-metrics"></div>
 <div id="nrg-mqtt" class="nrg-mqtt" style="display:none">
-  <div class="nrg-dot" id="nrg-mqtt-dot"></div>
-  <span id="nrg-mqtt-txt">MQTT Broker</span>
+  <div class="nrg-mqtt-l">
+    <div class="nrg-dot" id="nrg-mqtt-dot"></div>
+    <span id="nrg-mqtt-txt">MQTT Broker</span>
+  </div>
+  <span id="nrg-mqtt-state" style="font-size:10px;letter-spacing:.08em"></span>
 </div>
 <div id="nrg-lxmf" class="nrg-block" style="display:none">
-  <div class="nrg-block-title">LXMF Bridge</div>
+  <div class="nrg-block-title"><span>LXMF Bridge</span><span>LXMF</span></div>
   <div class="nrg-addr nrg-addr-copy" id="nrg-lxmf-addr" title="Click to copy">—</div>
   <div class="nrg-stats">
     <span>Sent <b id="nrg-lxmf-sent">0</b></span>
-    <span>Received <b id="nrg-lxmf-recv">0</b></span>
+    <span>Recv <b id="nrg-lxmf-recv">0</b></span>
     <span>Total <b id="nrg-lxmf-total">0</b></span>
   </div>
 </div>
 <div id="nrg-rnode" class="nrg-block" style="display:none">
-  <div class="nrg-block-title">RNode · <span id="nrg-rnode-iface" style="opacity:.7">—</span></div>
+  <div class="nrg-block-title"><span>RNode · <span id="nrg-rnode-iface" style="color:var(--nrg-cyan)">—</span></span><span>LORA RF</span></div>
   <div class="nrg-stats">
     <span>RSSI <b id="nrg-rnode-rssi">—</b> dBm</span>
     <span>SNR <b id="nrg-rnode-snr">—</b> dB</span>
@@ -137,10 +264,10 @@ class NoemaRnsgateCard extends HTMLElement {
   </div>
 </div>
 <div id="nrg-addresses" class="nrg-block" style="display:none">
-  <div class="nrg-block-title">Addresses</div>
-  <div style="font-size:.72em;color:var(--secondary-text-color);margin-bottom:2px">I2P (b32)</div>
+  <div class="nrg-block-title"><span>Addresses</span><span>MESH</span></div>
+  <div style="font-family:var(--nrg-mono);font-size:10px;color:var(--nrg-mu);margin-bottom:3px">I2P (b32)</div>
   <div class="nrg-addr nrg-addr-copy" id="nrg-i2p-addr" title="Click to copy">—</div>
-  <div style="font-size:.72em;color:var(--secondary-text-color);margin-bottom:2px">Nomadnet node</div>
+  <div style="font-family:var(--nrg-mono);font-size:10px;color:var(--nrg-mu);margin-bottom:3px">Nomadnet node</div>
   <div class="nrg-addr nrg-addr-copy" id="nrg-nn-addr" title="Click to copy">—</div>
 </div>
 <div id="nrg-svcs" class="nrg-svcs"></div>
@@ -178,18 +305,18 @@ class NoemaRnsgateCard extends HTMLElement {
     const range = max - min || 1;
     const pts = values.map((v, i) => {
       const x = (i / (values.length - 1)) * w;
-      const y = h - ((v - min) / range) * h * 0.9;
+      const y = h - ((v - min) / range) * h * 0.85 - 2;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     }).join(" ");
     return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`;
   }
 
   async _fetchHistory() {
     if (!this._hass || !this._config.prefix) return;
     const end = new Date();
-    const start = new Date(end - 3 * 60 * 60 * 1000); // 3 hours
+    const start = new Date(end - 3 * 60 * 60 * 1000);
     const keys = this._config.metrics || [];
     const entityIds = keys.map(k => `sensor.${this._config.prefix}_${k}`).join(",");
     try {
@@ -217,16 +344,20 @@ class NoemaRnsgateCard extends HTMLElement {
     const cfg = this._config;
 
     // Header
+    const headWrap = this.querySelector("#nrg-head");
     const hdr = this.querySelector("#nrg-header");
-    if (hdr) {
-      hdr.style.display = cfg.show_header ? "" : "none";
-      hdr.textContent = cfg.title || "NOEMA RNSGate";
+    const pulse = this.querySelector("#nrg-pulse");
+    if (headWrap) headWrap.style.display = cfg.show_header ? "flex" : "none";
+    if (hdr) hdr.textContent = cfg.title || "NOEMA RNSGate";
+    if (pulse) {
+      const up = this._e("ip_address") !== null || this._b("dashboard") === true;
+      pulse.className = "nrg-pulse" + (up ? "" : " off");
     }
 
     // Info badges
     const info = this.querySelector("#nrg-info");
     if (info) {
-      info.style.display = cfg.show_header ? "" : "none";
+      info.style.display = cfg.show_header ? "flex" : "none";
       info.innerHTML = `
         <div class="nrg-badge"><span>UPTIME</span><b>${this._e("uptime") || "—"}</b></div>
         <div class="nrg-badge"><span>RNS</span><b>${this._e("rns_version") || "—"}</b></div>
@@ -237,7 +368,7 @@ class NoemaRnsgateCard extends HTMLElement {
     // Metrics
     const metricsEl = this.querySelector("#nrg-metrics");
     if (metricsEl) {
-      metricsEl.style.display = cfg.show_metrics ? "" : "none";
+      metricsEl.style.display = cfg.show_metrics ? "grid" : "none";
       if (cfg.show_metrics) {
         const cols = Math.min(cfg.metrics.length, 4);
         metricsEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
@@ -252,9 +383,9 @@ class NoemaRnsgateCard extends HTMLElement {
           const sparkSvg = hist.length > 1 ? this._sparkline(hist, col) : "";
           return `<div class="nrg-metric">
             ${sparkSvg}
-            <div class="nrg-metric-val" style="color:${col};position:relative;z-index:1">${val}${isNaN(raw)?"":(m.unit)}</div>
-            <div class="nrg-metric-bar" style="position:relative;z-index:1"><div class="nrg-metric-fill" style="width:${pct}%;background:${col}"></div></div>
-            <div class="nrg-metric-lbl" style="position:relative;z-index:1">${m.label}</div>
+            <div class="nrg-metric-val" style="color:${col}">${val}${isNaN(raw)?"":(m.unit)}</div>
+            <div class="nrg-metric-bar"><div class="nrg-metric-fill" style="width:${pct}%;background:${col}"></div></div>
+            <div class="nrg-metric-lbl">${m.label}</div>
           </div>`;
         }).join("");
       }
@@ -268,8 +399,16 @@ class NoemaRnsgateCard extends HTMLElement {
         const on = this._b("mqtt_broker");
         const dot = this.querySelector("#nrg-mqtt-dot");
         const txt = this.querySelector("#nrg-mqtt-txt");
-        if (dot) dot.style.background = on === null ? "var(--divider-color)" : on ? "#10b981" : "#ef4444";
-        if (txt) txt.textContent = `MQTT Broker — ${on === null ? "—" : on ? "OK" : "Offline"}`;
+        const st = this.querySelector("#nrg-mqtt-state");
+        if (dot) {
+          dot.style.background = on === null ? "#7eb3cf" : on ? "#33dd88" : "#ff5555";
+          dot.style.boxShadow = on ? "0 0 8px rgba(51,221,136,0.7)" : "none";
+        }
+        if (txt) txt.textContent = "MQTT Broker";
+        if (st) {
+          st.textContent = on === null ? "—" : on ? "ONLINE" : "OFFLINE";
+          st.style.color = on === null ? "#7eb3cf" : on ? "#33dd88" : "#ff5555";
+        }
       }
     }
 
@@ -301,7 +440,7 @@ class NoemaRnsgateCard extends HTMLElement {
         if (ri) ri.textContent = this._e("rnode_interface") || "—";
         if (rr) rr.textContent = this._e("rnode_rssi") ?? "—";
         if (rs) rs.textContent = this._e("rnode_snr") ?? "—";
-        if (nt) nt.textContent = this._e("nodes_total") ?? "—";
+        if (nt) nt.textContent = this._e("rns_nodes_total") ?? this._e("nodes_total") ?? "—";
       }
     }
 
@@ -320,7 +459,7 @@ class NoemaRnsgateCard extends HTMLElement {
     // Services
     const svcsEl = this.querySelector("#nrg-svcs");
     if (svcsEl) {
-      svcsEl.style.display = cfg.show_services && cfg.services?.length ? "" : "none";
+      svcsEl.style.display = cfg.show_services && cfg.services?.length ? "grid" : "none";
       if (cfg.show_services) {
         const cols = Math.min(cfg.services.length, 2);
         svcsEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
@@ -341,12 +480,12 @@ class NoemaRnsgateCard extends HTMLElement {
     // Buttons
     const btnsEl = this.querySelector("#nrg-btns");
     if (btnsEl) {
-      btnsEl.style.display = cfg.show_buttons && cfg.buttons?.length ? "" : "none";
+      btnsEl.style.display = cfg.show_buttons && cfg.buttons?.length ? "flex" : "none";
       if (cfg.show_buttons) {
         btnsEl.innerHTML = (cfg.buttons || []).map(key => {
           const svc = NRG_SERVICES.find(s => s.key === key);
           return `<button class="nrg-btn" data-svc="${key}">↺ ${svc ? svc.label : key}</button>`;
-        }).join("") + `<button class="nrg-btn danger" data-svc="all" style="flex-basis:100%">↺ ALL</button>`;
+        }).join("") + `<button class="nrg-btn danger" data-svc="all" style="flex-basis:100%">↺ RESTART ALL</button>`;
       }
     }
 
@@ -355,7 +494,7 @@ class NoemaRnsgateCard extends HTMLElement {
     if (footerEl) {
       footerEl.style.display = cfg.show_footer ? "" : "none";
       if (cfg.show_footer) {
-        footerEl.innerHTML = `RNS ${this._e("rns_version") || "—"}`;
+        footerEl.innerHTML = `NOEMA RNSGate · RNS ${this._e("rns_version") || "—"}`;
       }
     }
   }
@@ -399,7 +538,7 @@ class NoemaRnsgateCardEditor extends HTMLElement {
 <div class="nrg-ed">
   <div class="nrg-ed-sec">General</div>
   <label>Title<input type="text" data-key="title" value="${cfg.title||""}"></label>
-  <label style="display:block;margin-top:8px">Entity prefix<input type="text" data-key="prefix" value="${cfg.prefix||""}"><small style="color:var(--secondary-text-color);font-size:.75em">Find in HA Developer Tools → States. Example: sensor.<b>noema_rnsgate_orange_noema</b>_cpu_usage → prefix is <b>noema_rnsgate_orange_noema</b></small></label>
+  <label style="display:block;margin-top:8px">Entity prefix<input type="text" data-key="prefix" value="${cfg.prefix||""}"><small style="color:var(--secondary-text-color);font-size:.75em">Find in HA Developer Tools → States. Example: sensor.<b>noema_rnsgate_noema</b>_cpu_usage → prefix is <b>noema_rnsgate_noema</b></small></label>
 
   <div class="nrg-ed-sec">Blocks</div>
   ${tog("show_header","Header (title + badges)")}
@@ -450,5 +589,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "noema-rnsgate-card",
   name: "NOEMA RNSGate Card",
-  description: "Configurable card for NOEMA RNSGate gateway",
+  description: "Configurable NOEMA HUD card for NOEMA RNSGate gateway",
 });
